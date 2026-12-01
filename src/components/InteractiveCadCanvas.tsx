@@ -48,6 +48,16 @@ export const InteractiveCadCanvas: React.FC<InteractiveCadCanvasProps> = ({
   const [draftTitle, setDraftTitle] = useState('');
   const [draftInstruction, setDraftInstruction] = useState('');
   const [isMediaExpanded, setIsMediaExpanded] = useState(false);
+  const inlineVideoRef = useRef<HTMLVideoElement>(null);
+  const [videoDuration, setVideoDuration] = useState(0);
+  const [videoCurrentTime, setVideoCurrentTime] = useState(0);
+
+  const formatVideoTime = (seconds: number) => {
+    if (!Number.isFinite(seconds)) return '0:00';
+    const mins = Math.floor(seconds / 60);
+    const secs = Math.floor(seconds % 60);
+    return `${mins}:${String(secs).padStart(2, '0')}`;
+  };
 
   // Consolidate media files list (supports 2, 3, or more GIFs/WebMs)
   const consolidatedMedia: PreviewMediaItem[] = React.useMemo(() => {
@@ -373,12 +383,20 @@ export const InteractiveCadCanvas: React.FC<InteractiveCadCanvasProps> = ({
           <div className="relative w-full h-full flex items-center justify-center bg-stone-900">
             {isVideo ? (
               <video
+                ref={inlineVideoRef}
                 key={activeMediaUrl}
                 src={activeMediaUrl}
                 autoPlay
                 loop
                 muted
                 playsInline
+                onLoadedMetadata={(event) => {
+                  setVideoDuration(event.currentTarget.duration || 0);
+                  setVideoCurrentTime(event.currentTarget.currentTime || 0);
+                }}
+                onDurationChange={(event) => setVideoDuration(event.currentTarget.duration || 0)}
+                onTimeUpdate={(event) => setVideoCurrentTime(event.currentTarget.currentTime || 0)}
+                onEnded={() => setVideoCurrentTime(0)}
                 className="w-full h-full object-contain"
               />
             ) : (
@@ -424,9 +442,34 @@ export const InteractiveCadCanvas: React.FC<InteractiveCadCanvasProps> = ({
               <span>{lang === 'ja' ? '拡大' : 'Enlarge'}</span>
             </button>
 
+            {/* Always-visible inline video seek bar */}
+            {isVideo && (
+              <div className="absolute bottom-0 left-0 right-0 z-20 bg-black/85 px-3 py-2.5 text-white">
+                <input
+                  aria-label={lang === 'ja' ? '動画の再生位置' : 'Video playback position'}
+                  type="range"
+                  min={0}
+                  max={videoDuration || 0}
+                  step={0.1}
+                  value={Math.min(videoCurrentTime, videoDuration || 0)}
+                  disabled={!videoDuration}
+                  onChange={(event) => {
+                    const nextTime = Number(event.currentTarget.value);
+                    if (inlineVideoRef.current) inlineVideoRef.current.currentTime = nextTime;
+                    setVideoCurrentTime(nextTime);
+                  }}
+                  className="block w-full h-1.5 cursor-pointer accent-orange-500"
+                />
+                <div className="mt-1 flex items-center justify-between text-[11px] font-medium tabular-nums">
+                  <span>{formatVideoTime(videoCurrentTime)}</span>
+                  <span>{formatVideoTime(videoDuration)}</span>
+                </div>
+              </div>
+            )}
+
             {/* Media Caption / Title Overlay Bar */}
             {currentMedia?.title && (
-              <div className="absolute bottom-2 left-2 right-2 px-3 py-1.5 rounded-lg bg-black/70 backdrop-blur-xs text-white text-xs flex items-center justify-between pointer-events-none">
+              <div className={`absolute ${isVideo ? 'bottom-14' : 'bottom-2'} left-2 right-2 px-3 py-1.5 rounded-lg bg-black/70 backdrop-blur-xs text-white text-xs flex items-center justify-between pointer-events-none`}>
                 <span className="font-semibold truncate">
                   {lang === 'ja' ? currentMedia.title.ja : currentMedia.title.en}
                 </span>
