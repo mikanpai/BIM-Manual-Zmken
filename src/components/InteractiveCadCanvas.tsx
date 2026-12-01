@@ -397,7 +397,16 @@ export const InteractiveCadCanvas: React.FC<InteractiveCadCanvasProps> = ({
                 onDurationChange={(event) => setVideoDuration(event.currentTarget.duration || 0)}
                 onTimeUpdate={(event) => setVideoCurrentTime(event.currentTarget.currentTime || 0)}
                 onEnded={() => setVideoCurrentTime(0)}
-                className="w-full h-full object-contain"
+                onClick={(event) => {
+                  const video = event.currentTarget;
+                  if (video.paused) {
+                    void video.play();
+                  } else {
+                    video.pause();
+                  }
+                }}
+                className="w-full h-full object-contain cursor-pointer"
+                aria-label={lang === 'ja' ? '動画をクリックして再生・一時停止' : 'Click video to play or pause'}
               />
             ) : (
               <img
