@@ -2,7 +2,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import { Language, PreviewMediaItem, StepItem } from '../types/manual';
 import { 
   ChevronLeft, ChevronRight, Film, Edit3, Trash2, Eye, Check, X,
-  Video, Image as ImageIcon, Sparkles, Layers, Maximize2, Minimize2
+  Video, Image as ImageIcon, Sparkles, Layers, Maximize2, Minimize2, Play, Pause
 } from 'lucide-react';
 import { CadIcon } from './CadIcon';
 import { useDeletePin } from './DeletePinProvider';
@@ -51,6 +51,9 @@ export const InteractiveCadCanvas: React.FC<InteractiveCadCanvasProps> = ({
   const inlineVideoRef = useRef<HTMLVideoElement>(null);
   const [videoDuration, setVideoDuration] = useState(0);
   const [videoCurrentTime, setVideoCurrentTime] = useState(0);
+  const [isVideoPlaying, setIsVideoPlaying] = useState(false);
+  // Videos start paused on first visit; navigating to another step starts its video.
+  const [hasNavigatedVideo, setHasNavigatedVideo] = useState(false);
 
   const formatVideoTime = (seconds: number) => {
     if (!Number.isFinite(seconds)) return '0:00';
@@ -114,15 +117,28 @@ export const InteractiveCadCanvas: React.FC<InteractiveCadCanvasProps> = ({
 
   // Navigation handlers
   const handlePrevStep = () => {
+    setHasNavigatedVideo(true);
     setCurrentStepIndex((prev) => (prev > 0 ? prev - 1 : totalSteps - 1));
   };
 
   const handleNextStep = () => {
+    setHasNavigatedVideo(true);
     setCurrentStepIndex((prev) => (prev < totalSteps - 1 ? prev + 1 : 0));
   };
 
   const handleStepClick = (index: number) => {
+    setHasNavigatedVideo(true);
     setCurrentStepIndex(index);
+  };
+
+  const toggleInlineVideoPlayback = () => {
+    const video = inlineVideoRef.current;
+    if (!video) return;
+    if (video.paused) {
+      void video.play().catch(() => setIsVideoPlaying(false));
+    } else {
+      video.pause();
+    }
   };
 
   // Keep the active step button visible inside the (horizontally scrolling) button bar
@@ -386,25 +402,24 @@ export const InteractiveCadCanvas: React.FC<InteractiveCadCanvasProps> = ({
                 ref={inlineVideoRef}
                 key={activeMediaUrl}
                 src={activeMediaUrl}
-                autoPlay
+                autoPlay={hasNavigatedVideo}
                 loop
                 muted
                 playsInline
                 onLoadedMetadata={(event) => {
                   setVideoDuration(event.currentTarget.duration || 0);
                   setVideoCurrentTime(event.currentTarget.currentTime || 0);
+                  setIsVideoPlaying(!event.currentTarget.paused);
                 }}
                 onDurationChange={(event) => setVideoDuration(event.currentTarget.duration || 0)}
                 onTimeUpdate={(event) => setVideoCurrentTime(event.currentTarget.currentTime || 0)}
-                onEnded={() => setVideoCurrentTime(0)}
-                onClick={(event) => {
-                  const video = event.currentTarget;
-                  if (video.paused) {
-                    void video.play();
-                  } else {
-                    video.pause();
-                  }
+                onPlay={() => setIsVideoPlaying(true)}
+                onPause={() => setIsVideoPlaying(false)}
+                onEnded={() => {
+                  setVideoCurrentTime(0);
+                  setIsVideoPlaying(false);
                 }}
+                onClick={toggleInlineVideoPlayback}
                 className="w-full h-full object-contain cursor-pointer"
                 aria-label={lang === 'ja' ? '動画をクリックして再生・一時停止' : 'Click video to play or pause'}
               />
@@ -451,27 +466,49 @@ export const InteractiveCadCanvas: React.FC<InteractiveCadCanvasProps> = ({
               <span>{lang === 'ja' ? '拡大' : 'Enlarge'}</span>
             </button>
 
-            {/* Always-visible inline video seek bar */}
+            {/* Large centered play affordance while paused */}
+            {isVideo && !isVideoPlaying && (
+              <button
+                type="button"
+                onClick={toggleInlineVideoPlayback}
+                aria-label={lang === 'ja' ? '動画を再生' : 'Play video'}
+                className="absolute left-1/2 top-1/2 z-10 flex h-20 w-20 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full bg-black/65 text-white shadow-2xl ring-2 ring-white/70 transition hover:scale-105 hover:bg-orange-600/90 sm:h-24 sm:w-24"
+              >
+                <Play className="ml-1 h-10 w-10 fill-current sm:h-12 sm:w-12" />
+              </button>
+            )}
+
+            {/* Always-visible video controls: play/pause + seek timeline */}
             {isVideo && (
               <div className="absolute bottom-0 left-0 right-0 z-20 bg-black/85 px-3 py-2.5 text-white">
-                <input
-                  aria-label={lang === 'ja' ? '動画の再生位置' : 'Video playback position'}
-                  type="range"
-                  min={0}
-                  max={videoDuration || 0}
-                  step={0.1}
-                  value={Math.min(videoCurrentTime, videoDuration || 0)}
-                  disabled={!videoDuration}
-                  onChange={(event) => {
-                    const nextTime = Number(event.currentTarget.value);
-                    if (inlineVideoRef.current) inlineVideoRef.current.currentTime = nextTime;
-                    setVideoCurrentTime(nextTime);
-                  }}
-                  className="block w-full h-1.5 cursor-pointer accent-orange-500"
-                />
-                <div className="mt-1 flex items-center justify-between text-[11px] font-medium tabular-nums">
-                  <span>{formatVideoTime(videoCurrentTime)}</span>
-                  <span>{formatVideoTime(videoDuration)}</span>
+                <div className="flex items-center gap-3">
+                  <button
+                    type="button"
+                    onClick={toggleInlineVideoPlayback}
+                    aria-label={isVideoPlaying ? (lang === 'ja' ? '一時停止' : 'Pause') : (lang === 'ja' ? '再生' : 'Play')}
+                    title={isVideoPlaying ? (lang === 'ja' ? '一時停止' : 'Pause') : (lang === 'ja' ? '再生' : 'Play')}
+                    className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-white transition hover:bg-white/20"
+                  >
+                    {isVideoPlaying ? <Pause className="h-5 w-5 fill-current" /> : <Play className="ml-0.5 h-5 w-5 fill-current" />}
+                  </button>
+                  <input
+                    aria-label={lang === 'ja' ? '動画の再生位置' : 'Video playback position'}
+                    type="range"
+                    min={0}
+                    max={videoDuration || 0}
+                    step={0.1}
+                    value={Math.min(videoCurrentTime, videoDuration || 0)}
+                    disabled={!videoDuration}
+                    onChange={(event) => {
+                      const nextTime = Number(event.currentTarget.value);
+                      if (inlineVideoRef.current) inlineVideoRef.current.currentTime = nextTime;
+                      setVideoCurrentTime(nextTime);
+                    }}
+                    className="block min-w-0 flex-1 h-1.5 cursor-pointer accent-orange-500"
+                  />
+                  <span className="shrink-0 text-[11px] font-medium tabular-nums">
+                    {formatVideoTime(videoCurrentTime)} / {formatVideoTime(videoDuration)}
+                  </span>
                 </div>
               </div>
             )}
@@ -537,7 +574,7 @@ export const InteractiveCadCanvas: React.FC<InteractiveCadCanvasProps> = ({
                   <video
                     key={activeMediaUrl}
                     src={activeMediaUrl}
-                    autoPlay
+                    autoPlay={hasNavigatedVideo}
                     loop
                     muted
                     controls
