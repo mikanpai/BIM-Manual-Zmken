@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Check, Edit3, X } from 'lucide-react';
 import { Language } from '../types/manual';
+import { useEditAccess } from './DeletePinProvider';
 
 interface InlineEditableTextProps {
   /** Text currently shown (in the active language). */
@@ -13,13 +14,16 @@ interface InlineEditableTextProps {
 
 /** Text with a small pencil button: click it to edit in place (Ctrl+Enter = save, Esc = cancel). */
 export const InlineEditableText: React.FC<InlineEditableTextProps> = ({ value, lang, onSave, className }) => {
+  const requestEditAccess = useEditAccess();
   const [isEditing, setIsEditing] = useState(false);
   const [draft, setDraft] = useState(value);
 
   // Leave edit mode when the language or the underlying text changes (e.g. another page).
   useEffect(() => { setIsEditing(false); }, [lang, value]);
 
-  const startEdit = () => {
+  const startEdit = async () => {
+    const allowed = await requestEditAccess(lang);
+    if (!allowed) return;
     setDraft(value);
     setIsEditing(true);
   };
