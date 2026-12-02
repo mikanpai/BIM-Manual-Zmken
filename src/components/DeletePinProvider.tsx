@@ -1,5 +1,5 @@
 import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
-import { Trash2, X } from 'lucide-react';
+import { Trash2, X, Lock } from 'lucide-react';
 import { Language } from '../types/manual';
 
 // NOTE: this PIN lives in the front-end code, so it stops accidental deletes but is
@@ -8,15 +8,21 @@ const DELETE_PIN = '0301';
 const PIN_LENGTH = DELETE_PIN.length;
 
 type ConfirmDelete = (message: string, lang: Language) => Promise<boolean>;
+type RequestEditAccess = (lang: Language) => Promise<boolean>;
+const EDIT_SESSION_KEY = 'gloobe_edit_authorized_session_v1';
 
 const DeletePinContext = createContext<ConfirmDelete>(async () => false);
+const EditAccessContext = createContext<RequestEditAccess>(async () => false);
 
-/** Returns confirmDelete(message, lang): resolves true only after the correct PIN is typed. */
+/** Deletion always asks for the PIN. */
 export const useDeletePin = (): ConfirmDelete => useContext(DeletePinContext);
+/** Editing asks once per browser tab session, then stays unlocked until that tab session ends. */
+export const useEditAccess = (): RequestEditAccess => useContext(EditAccessContext);
 
 interface PinRequest {
   message: string;
   lang: Language;
+  purpose: 'delete' | 'edit';
   resolve: (ok: boolean) => void;
 }
 
@@ -24,6 +30,9 @@ export const DeletePinProvider: React.FC<{ children: React.ReactNode }> = ({ chi
   const [request, setRequest] = useState<PinRequest | null>(null);
   const [digits, setDigits] = useState<string[]>(() => Array(PIN_LENGTH).fill(''));
   const [wrong, setWrong] = useState(false);
+  const [editUnlocked, setEditUnlocked] = useState(() => {
+    try { return sessionStorage.getItem(EDIT_SESSION_KEY) === '1'; } catch { return false; }
+  });
   const inputs = useRef<(HTMLInputElement | null)[]>([]);
   const requestRef = useRef<PinRequest | null>(null);
   requestRef.current = request;
@@ -35,9 +44,35 @@ export const DeletePinProvider: React.FC<{ children: React.ReactNode }> = ({ chi
         requestRef.current?.resolve(false);
         setDigits(Array(PIN_LENGTH).fill(''));
         setWrong(false);
-        setRequest({ message, lang, resolve });
+        setRequest({ message, lang, purpose: 'delete', resolve });
       }),
     []
+  );
+
+  const requestEditAccess = useCallback<RequestEditAccess>(
+    (lang) => {
+      if (editUnlocked) return Promise.resolve(true);
+      return new Promise<boolean>((resolve) => {
+        requestRef.current?.resolve(false);
+        setDigits(Array(PIN_LENGTH).fill(''));
+        setWrong(false);
+        setRequest({
+          message: lang === 'ja'
+            ? '編集するには暗証番号を入力してください。正しく入力すると、このブラウザータブを閉じるまで編集できます。'
+            : 'Enter the PIN to enable editing. Once accepted, editing stays unlocked until this browser tab session ends.',
+          lang,
+          purpose: 'edit',
+          resolve: (ok) => {
+            if (ok) {
+              setEditUnlocked(true);
+              try { sessionStorage.setItem(EDIT_SESSION_KEY, '1'); } catch { /* session storage may be unavailable */ }
+            }
+            resolve(ok);
+          },
+        });
+      });
+    },
+    [editUnlocked]
   );
 
   const close = (ok: boolean) => {
@@ -106,9 +141,11 @@ export const DeletePinProvider: React.FC<{ children: React.ReactNode }> = ({ chi
   };
 
   const ja = request?.lang === 'ja';
+  const isEditRequest = request?.purpose === 'edit';
 
   return (
     <DeletePinContext.Provider value={confirmDelete}>
+    <EditAccessContext.Provider value={requestEditAccess}>
       {children}
       {request && (
         <div
@@ -118,8 +155,10 @@ export const DeletePinProvider: React.FC<{ children: React.ReactNode }> = ({ chi
           <div className="w-full max-w-sm rounded-2xl border border-stone-200 bg-white shadow-2xl">
             <div className="flex items-center justify-between rounded-t-2xl bg-red-600 px-5 py-3 text-white">
               <div className="flex items-center gap-2 text-sm font-bold">
-                <Trash2 className="h-4 w-4" />
-                {ja ? '削除の確認' : 'Confirm deletion'}
+                {isEditRequest ? <Lock className="h-4 w-4" /> : <Trash2 className="h-4 w-4" />}
+                {isEditRequest
+                  ? (ja ? '編集のロック解除' : 'Unlock editing')
+                  : (ja ? '削除の確認' : 'Confirm deletion')}
               </div>
               <button type="button" onClick={() => close(false)} className="rounded-lg p-1 hover:bg-white/20" aria-label="Close">
                 <X className="h-4 w-4" />
@@ -129,7 +168,9 @@ export const DeletePinProvider: React.FC<{ children: React.ReactNode }> = ({ chi
             <div className="space-y-4 px-5 py-5">
               <p className="whitespace-pre-line text-sm text-stone-700">{request.message}</p>
               <p className="text-xs font-semibold text-stone-500">
-                {ja ? '削除するには4桁の暗証番号を入力してください。' : 'Enter the 4-digit PIN to delete.'}
+                {isEditRequest
+                  ? (ja ? '編集を許可するには4桁の暗証番号を入力してください。' : 'Enter the 4-digit PIN to unlock editing.')
+                  : (ja ? '削除するには4桁の暗証番号を入力してください。' : 'Enter the 4-digit PIN to delete.')}
               </p>
 
               <div className="flex justify-center gap-3">
@@ -171,6 +212,7 @@ export const DeletePinProvider: React.FC<{ children: React.ReactNode }> = ({ chi
           </div>
         </div>
       )}
+    </EditAccessContext.Provider>
     </DeletePinContext.Provider>
   );
 };
