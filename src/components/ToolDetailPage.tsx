@@ -319,14 +319,18 @@ export const ToolDetailPage: React.FC<ToolDetailPageProps> = ({
                 <HelpCircle className="w-4 h-4 text-amber-600" />
                 <h3>{lang === 'ja' ? '設計プロのコツ・ワンポイント' : 'Pro Tips & Best Practices'}</h3>
               </div>
-              <ul className="space-y-2 text-xs text-amber-950/85 leading-relaxed font-normal">
-                {(lang === 'ja' ? tool.tips.ja : tool.tips.en).map((tip, idx) => (
-                  <li key={idx} className="flex items-start gap-2">
-                    <span className="text-amber-600 font-bold">•</span>
-                    <span>{tip}</span>
-                  </li>
-                ))}
-              </ul>
+              <InlineEditableText
+                value={(lang === 'ja' ? tool.tips.ja : tool.tips.en).map((tip) => `• ${tip}`).join('\n')}
+                lang={lang}
+                onSave={onSaveTool ? (text) => onSaveTool({
+                  ...tool,
+                  tips: {
+                    ...tool.tips,
+                    [lang]: text.split('\n').map((line) => line.replace(/^\s*•\s?/, '').trim()).filter(Boolean),
+                  },
+                }) : undefined}
+                className="text-xs text-amber-950/85 leading-relaxed font-normal whitespace-pre-line"
+              />
             </div>
 
             {/* Warnings Card */}
@@ -335,14 +339,18 @@ export const ToolDetailPage: React.FC<ToolDetailPageProps> = ({
                 <AlertTriangle className="w-4 h-4 text-red-600" />
                 <h3>{lang === 'ja' ? 'よくある失敗・注意事項' : 'Common Pitfalls & Warnings'}</h3>
               </div>
-              <ul className="space-y-2 text-xs text-red-950/85 leading-relaxed font-normal">
-                {(lang === 'ja' ? tool.warnings.ja : tool.warnings.en).map((warn, idx) => (
-                  <li key={idx} className="flex items-start gap-2">
-                    <span className="text-red-600 font-bold">!</span>
-                    <span>{warn}</span>
-                  </li>
-                ))}
-              </ul>
+              <InlineEditableText
+                value={(lang === 'ja' ? tool.warnings.ja : tool.warnings.en).map((warn) => `! ${warn}`).join('\n')}
+                lang={lang}
+                onSave={onSaveTool ? (text) => onSaveTool({
+                  ...tool,
+                  warnings: {
+                    ...tool.warnings,
+                    [lang]: text.split('\n').map((line) => line.replace(/^\s*!\s?/, '').trim()).filter(Boolean),
+                  },
+                }) : undefined}
+                className="text-xs text-red-950/85 leading-relaxed font-normal whitespace-pre-line"
+              />
             </div>
 
           </div>
