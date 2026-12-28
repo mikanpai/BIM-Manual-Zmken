@@ -59,6 +59,16 @@ export const ToolCard: React.FC<ToolCardProps> = ({
             </div>
           </div>
 
+          <button
+            type="button"
+            onClick={(e) => { e.stopPropagation(); onEdit(tool); }}
+            className="ml-auto p-1.5 rounded-lg border border-stone-200 text-stone-500 hover:text-orange-600 hover:border-orange-400 shrink-0"
+            title={lang === 'ja' ? 'このツールを編集' : 'Edit this tool'}
+            aria-label={lang === 'ja' ? `${tool.name.ja}を編集` : `Edit ${tool.name.en}`}
+          >
+            <Edit2 className="w-3.5 h-3.5" />
+          </button>
+
           {/* Shortcut Key Badge */}
           {tool.shortcut && (
             <div className="inline-flex items-center gap-1 px-2 py-1 rounded-md bg-stone-100 border border-stone-200 text-stone-600 text-xs font-mono font-medium shadow-2xs shrink-0 group-hover:border-orange-300">

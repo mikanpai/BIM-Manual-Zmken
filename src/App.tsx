@@ -428,7 +428,13 @@ export default function App() {
     setIsEditorOpen(true);
   };
 
+  const editWithPin = async (tool: ToolItem) => {
+    if (await requestEditAccess(lang)) handleEditTool(tool);
+  };
+
   const handleSaveTool = (savedTool: ToolItem) => {
+    // Unlinking the button whose tab or page is open: return to where the button lives.
+    if (!savedTool.opens && linkOwner?.id === savedTool.id) goToTab(savedTool.categoryId);
     const exists = tools.some((t) => t.id === savedTool.id);
     let updated: ToolItem[];
     if (exists) {
@@ -662,6 +668,9 @@ export default function App() {
               ← {lang === 'ja' ? '戻る' : 'Back'}
             </button>
             <span className="font-bold text-stone-900">{linkOwner.name[lang]}</span>
+            <button type="button" onClick={() => editWithPin(linkOwner)} className="px-3 py-1.5 rounded-lg border border-orange-300 bg-orange-50 text-orange-700 font-semibold">
+              {lang === 'ja' ? 'このボタンを編集' : 'Edit this button'}
+            </button>
             {pageTool && !hiddenOwner && (
               <button type="button" onClick={addPageTab} className="text-orange-600 font-semibold">+ {lang === 'ja' ? 'タブを追加' : 'Add tab'}</button>
             )}
@@ -713,7 +722,7 @@ export default function App() {
             onSelectTool={handleSelectTool}
             onSelectSubOption={handleSelectSubOption}
             onAddNewTool={handleAddNewTool}
-            onEditTool={handleEditTool}
+            onEditTool={editWithPin}
             onOpenAdminPanel={() => {
               setAdminInitialTab('categories');
               setIsAdminModalOpen(true);
