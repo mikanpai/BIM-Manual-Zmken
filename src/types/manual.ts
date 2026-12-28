@@ -15,6 +15,8 @@ export interface CategoryInfo {
   iconName: string;
   accentColor: string;
   order?: number;
+  hidden?: boolean; // shown only after its linking tool is clicked
+  pageId?: string; // id of the tool whose own page this tab belongs to
 }
 
 export interface StepItem {
@@ -169,6 +171,8 @@ export interface SupabaseConfig {
 
 export interface ToolItem {
   id: string;
+  opens?: 'tab' | 'page'; // clicking goes to a tab/page instead of a description page
+  opensTabId?: string;
   categoryId: RibbonCategoryId;
   subgroup: {
     ja: string;

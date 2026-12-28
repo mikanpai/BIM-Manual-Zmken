@@ -2,6 +2,7 @@
  * @license
  * SPDX-License-Identifier: Apache-2.0
  */
+import { useEditAccess } from './components/DeletePinProvider';
 
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { 
@@ -91,8 +92,10 @@ export default function App() {
     }
   });
 
+  const requestEditAccess = useEditAccess();
+
   // 5. UI / Navigation state
-  const [activeRibbonCategory, setActiveRibbonCategory] = useState<RibbonCategoryId>(() => categories[0]?.id || '');
+  const [activeRibbonCategory, setActiveRibbonCategory] = useState<RibbonCategoryId>(() => (categories.find((c) => !c.hidden && !c.pageId) ?? categories[0])?.id || '');
   const [isRibbonPaletteVisible, setIsRibbonPaletteVisible] = useState(false);
   const [selectedTool, setSelectedTool] = useState<ToolItem | null>(null);
   
@@ -327,7 +330,42 @@ export default function App() {
     setLang((prev) => (prev === 'ja' ? 'en' : 'ja'));
   };
 
+  // A page only counts while its tool still links to it, so tabs are never stranded.
+  const pageOf = (c?: CategoryInfo) =>
+    c?.pageId && tools.some((t) => t.id === c.pageId && t.opens === 'page') ? c.pageId : '';
+  const activeCat = categories.find((c) => c.id === activeRibbonCategory);
+  const currentPage = pageOf(activeCat);
+  const visibleCategories = categories.filter(
+    (c) => pageOf(c) === currentPage && (!c.hidden || c.id === activeRibbonCategory)
+  );
+  const visibleTools = tools.filter((t) => visibleCategories.some((c) => c.id === t.categoryId));
+  const pageTool = tools.find((t) => t.id === currentPage);
+  const hiddenOwner = activeCat?.hidden ? tools.find((t) => t.opensTabId === activeCat.id) : undefined;
+  const linkOwner = hiddenOwner ?? pageTool;
+
+  const goToTab = (id: string) => {
+    setActiveRibbonCategory(id);
+    setIsRibbonPaletteVisible(true);
+    setSelectedTool(null);
+    setSelectedSubOption(null);
+    window.location.hash = '';
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const addPageTab = async () => {
+    if (!pageTool || !(await requestEditAccess(lang))) return;
+    const name = window.prompt(lang === 'ja' ? '新しいタブ名' : 'New tab name')?.trim();
+    if (!name) return;
+    const tab: CategoryInfo = { ...activeCat!, id: `tab-${Date.now()}`, name: { ja: name, en: name }, desc: { ja: '', en: '' }, hidden: undefined, order: undefined, pageId: pageTool.id };
+    setCategories((prev) => [...prev, tab]);
+    setActiveRibbonCategory(tab.id);
+  };
+
   const handleSelectTool = (tool: ToolItem) => {
+    if (tool.opens && categories.some((c) => c.id === tool.opensTabId)) {
+      goToTab(tool.opensTabId!);
+      return;
+    }
     setIsRibbonPaletteVisible(true);
     setSelectedTool(tool);
     setSelectedSubOption(null);
@@ -397,6 +435,25 @@ export default function App() {
       updated = tools.map((t) => (t.id === savedTool.id ? savedTool : t));
     } else {
       updated = [savedTool, ...tools];
+    }
+    // A linking tool gets its destination tab created for it on first save.
+    if (savedTool.opens) {
+      const target = categories.find((c) => c.id === savedTool.opensTabId);
+      const fits = savedTool.opens === 'tab' ? !!target?.hidden : target?.pageId === savedTool.id;
+      if (!fits) {
+        const home = categories.find((c) => c.id === savedTool.categoryId) ?? categories[0];
+        const existing = categories.find((c) => savedTool.opens === 'page' && c.pageId === savedTool.id);
+        const tabId = existing?.id ?? `tab-${Date.now()}`;
+        if (!existing) {
+          setCategories((prev) => [...prev, {
+            ...home, id: tabId, name: savedTool.name, desc: { ja: '', en: '' }, order: undefined,
+            hidden: savedTool.opens === 'tab' || undefined,
+            pageId: savedTool.opens === 'page' ? savedTool.id : home.pageId,
+          }]);
+        }
+        savedTool = { ...savedTool, opensTabId: tabId };
+        updated = updated.map((t) => (t.id === savedTool.id ? savedTool : t));
+      }
     }
     setTools(updated);
 
@@ -549,7 +606,7 @@ export default function App() {
 
       {/* 2. Interactive GLOOBE CAD Ribbon Simulator (Always On) */}
       <RibbonBar
-        categories={categories}
+        categories={visibleCategories}
         tools={tools}
         currentCategory={activeRibbonCategory}
         onSelectCategory={(catId) => {
@@ -577,7 +634,7 @@ export default function App() {
 
       {/* Global radial quick access: available on the home page and every tool/manual screen. */}
       <QuickAccessRadial
-        categories={categories}
+        categories={visibleCategories}
         tools={tools}
         currentCategory={activeRibbonCategory}
         lang={lang}
@@ -599,6 +656,17 @@ export default function App() {
 
       {/* 3. Main Body Content */}
       <main className="flex-1 pb-16">
+        {linkOwner && (
+          <div className="max-w-[1560px] mx-auto px-4 sm:px-6 pt-4 flex flex-wrap items-center gap-3 text-sm">
+            <button type="button" onClick={() => goToTab(linkOwner.categoryId)} className="px-3 py-1.5 rounded-lg border border-stone-300 bg-white font-medium hover:border-orange-500">
+              ← {lang === 'ja' ? '戻る' : 'Back'}
+            </button>
+            <span className="font-bold text-stone-900">{linkOwner.name[lang]}</span>
+            {pageTool && !hiddenOwner && (
+              <button type="button" onClick={addPageTab} className="text-orange-600 font-semibold">+ {lang === 'ja' ? 'タブを追加' : 'Add tab'}</button>
+            )}
+          </div>
+        )}
         {selectedSubOption ? (
           /* USER REQUESTED: DEDICATED SEPARATE PAGE FOR SUB-OPTION */
           <SubOptionDetailPage
@@ -633,8 +701,8 @@ export default function App() {
         ) : (
           /* USER REQUESTED: MAIN MENU PAGE FOR SEARCH, CATEGORIES & STUFF */
           <MainMenuPage
-            categories={categories}
-            tools={tools}
+            categories={visibleCategories}
+            tools={visibleTools}
             companySettings={companySettings}
             lang={lang}
             activeCategory={activeRibbonCategory}

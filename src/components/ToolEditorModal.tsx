@@ -20,8 +20,6 @@ interface ToolEditorModalProps {
   lang: Language;
 }
 
-import { WorkspaceConfigTab } from './WorkspaceConfigTab';
-
 export const ToolEditorModal: React.FC<ToolEditorModalProps> = ({
   isOpen,
   onClose,
@@ -113,7 +111,7 @@ export const ToolEditorModal: React.FC<ToolEditorModalProps> = ({
   const [warningsEn, setWarningsEn] = useState<string[]>(tool?.warnings?.en || ['']);
 
   // Active form tab: 'basic' | 'preview_boxes' | 'suboptions' | 'steps' | 'media' | 'tips'
-  const [activeTab, setActiveTab] = useState<'basic' | 'preview_boxes' | 'suboptions' | 'steps' | 'media' | 'tips' | 'workspace'>('basic');
+  const [activeTab, setActiveTab] = useState<'basic' | 'preview_boxes' | 'suboptions' | 'steps' | 'media' | 'tips'>('basic');
 
   // Editor language view mode: 'en' | 'ja' | 'both'
   const [editLang, setEditLang] = useState<'both' | 'en' | 'ja'>(lang === 'en' ? 'en' : 'ja');
@@ -489,6 +487,8 @@ export const ToolEditorModal: React.FC<ToolEditorModalProps> = ({
   };
 
   // Form submit
+  const [opens, setOpens] = useState<'' | 'tab' | 'page'>(tool?.opens ?? '');
+
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!nameJa.trim()) {
@@ -515,6 +515,7 @@ export const ToolEditorModal: React.FC<ToolEditorModalProps> = ({
       ...preserved,
       id: tool ? tool.id : `custom-tool-${Date.now()}`,
       categoryId,
+      opens: opens || undefined,
       subgroup: nextSubgroup,
       name: { ja: nameJa.trim(), en: nameEn.trim() || nameJa.trim() },
       shortDesc: { 
@@ -663,18 +664,6 @@ export const ToolEditorModal: React.FC<ToolEditorModalProps> = ({
             }`}
           >
             {lang === 'ja' ? '6. コツ・注意事項' : '6. Tips & Notes'}
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setActiveTab('workspace')}
-            className={`pb-2.5 px-3 border-b-2 transition whitespace-nowrap ${
-              activeTab === 'workspace'
-                ? 'border-orange-600 text-orange-600 font-bold'
-                : 'border-transparent text-stone-600 hover:text-stone-900'
-            }`}
-          >
-            {lang === 'ja' ? '7. ワークスペース設定' : '7. Workspace'}
           </button>
         </div>
 
@@ -878,6 +867,18 @@ export const ToolEditorModal: React.FC<ToolEditorModalProps> = ({
                 />
               </div>
 
+              <div>
+                <label className="block text-xs font-semibold text-stone-700 uppercase tracking-wider mb-1.5">
+                  {lang === 'ja' ? 'クリックしたときの動作' : 'When this tool is clicked'}
+                </label>
+                <select value={opens} onChange={(e) => setOpens(e.target.value as '' | 'tab' | 'page')} className="w-full px-3 py-2 text-sm rounded-lg border border-stone-300">
+                  <option value="">{lang === 'ja' ? '説明ページを開く（通常）' : 'Open its description page (normal)'}</option>
+                  <option value="tab">{lang === 'ja' ? '非表示タブを開く' : 'Open a hidden tab'}</option>
+                  <option value="page">{lang === 'ja' ? '専用ページ（独自のタブ）を開く' : 'Open its own page with separate tabs'}</option>
+                </select>
+              </div>
+
+              {!opens && (<>
               {/* Short Descriptions */}
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div>
@@ -937,6 +938,7 @@ export const ToolEditorModal: React.FC<ToolEditorModalProps> = ({
                 </div>
               </div>
 
+              </>)}
             </div>
           )}
 
@@ -1637,14 +1639,6 @@ export const ToolEditorModal: React.FC<ToolEditorModalProps> = ({
             </div>
           )}
 
-          {tool ? (
-            <div className={activeTab === 'workspace' ? '' : 'hidden'}>
-              <WorkspaceConfigTab toolId={tool.id} lang={lang} />
-            </div>
-          ) : activeTab === 'workspace' && (
-            <p className="text-sm text-stone-500">{lang === 'ja' ? '先にツールを保存してください。' : 'Save the new tool first, then reopen it.'}</p>
-          )}
-
           {/* Footer Actions */}
           <div className="flex items-center justify-between pt-4 border-t border-stone-200">
             <button
@@ -1657,7 +1651,7 @@ export const ToolEditorModal: React.FC<ToolEditorModalProps> = ({
             <div className="flex items-center gap-2">
               <button
                 type="submit"
-                className={`${activeTab === 'workspace' ? 'hidden' : 'flex'} items-center gap-1.5 px-6 py-2.5 rounded-lg bg-orange-600 hover:bg-orange-700 text-white font-medium text-sm shadow-md hover:shadow-lg transition`}
+                className="flex items-center gap-1.5 px-6 py-2.5 rounded-lg bg-orange-600 hover:bg-orange-700 text-white font-medium text-sm shadow-md hover:shadow-lg transition"
               >
                 <Check className="w-4 h-4" />
                 <span>{lang === 'ja' ? '保存してマニュアルに反映' : 'Save & Publish to Manual'}</span>

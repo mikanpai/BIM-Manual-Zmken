@@ -164,6 +164,8 @@ export function toRows(snapshot: ManualSnapshot): RowSets {
       icon_name: nul(c.iconName),
       accent_color: nul(c.accentColor),
       cat_order: nul(c.order),
+      is_hidden: c.hidden ?? false,
+      page_id: nul(c.pageId),
       sort_order: i,
     });
   });
@@ -195,6 +197,8 @@ export function toRows(snapshot: ManualSnapshot): RowSets {
       phase: nul(t.phase),
       is_custom: nul(t.custom),
       tool_updated_at: nul(t.updatedAt),
+      opens: nul(t.opens),
+      opens_tab_id: nul(t.opensTabId),
       sort_order: i,
     });
 
@@ -329,6 +333,8 @@ export function fromRows(rows: RowSets): ManualSnapshot {
     iconName: r.icon_name ?? '',
     accentColor: r.accent_color ?? '',
     order: r.cat_order ?? undefined,
+    hidden: r.is_hidden || undefined,
+    pageId: r.page_id ?? undefined,
   }) as CategoryInfo);
 
   const tools: ToolItem[] = [...rows.manual_tools].sort(bySort).map((r) => {
@@ -384,6 +390,8 @@ export function fromRows(rows: RowSets): ManualSnapshot {
       phase: r.phase ?? undefined,
       custom: r.is_custom ?? undefined,
       updatedAt: r.tool_updated_at ?? undefined,
+      opens: r.opens ?? undefined,
+      opensTabId: r.opens_tab_id ?? undefined,
     });
     return tool as unknown as ToolItem;
   });
