@@ -489,7 +489,8 @@ export const AdminPanelModal: React.FC<AdminPanelModalProps> = ({
   const handleMoveToolToGroup = (toolId: string, targetJa: string, targetEn: string) => {
     setLocalTools((prev) =>
       prev.map((t) => {
-        if (t.id === toolId) {
+        const dd = prev.find((x) => x.id === toolId)?.dropdownGroup;
+        if (t.id === toolId || (dd && t.dropdownGroup === dd)) {
           return {
             ...t,
             subgroup: { ja: targetJa, en: targetEn },
@@ -1586,6 +1587,7 @@ export const AdminPanelModal: React.FC<AdminPanelModalProps> = ({
                 {Object.keys(categoryGroups).length > 0 ? (
                   Object.entries(categoryGroups).map(([groupKey, groupObj], gIdx, gArr) => {
                     const gTools = groupObj.tools;
+                    const gUnits = buildUnits(gTools);
                     const isEditingThis = editingGroupJa === groupKey;
 
                     return (
@@ -1642,7 +1644,7 @@ export const AdminPanelModal: React.FC<AdminPanelModalProps> = ({
                                     ({lang === 'ja' ? groupObj.en : groupObj.ja})
                                   </span>
                                   <span className="px-2 py-0.2 rounded-full bg-orange-100 text-orange-800 text-[10px] font-bold">
-                                    {gTools.length} {lang === 'ja' ? 'ツール' : 'tools'}
+                                    {gUnits.length} {lang === 'ja' ? 'ボタン' : 'buttons'}
                                   </span>
                                 </div>
                                 <span className="text-[10px] text-stone-500">
@@ -1688,43 +1690,48 @@ export const AdminPanelModal: React.FC<AdminPanelModalProps> = ({
 
                         {/* Tools in this Group */}
                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                          {gTools.map((t, tIdx) => (
+                          {gUnits.map((u, tIdx) => {
+                            const t = u.trigger;
+                            const scope = `gtool:${groupKey}`;
+                            return (
                             <div
-                              key={t.id}
+                              key={u.key}
                               data-drag-row="1"
-                              {...dropProps(`gtool:${groupKey}`, t.id, (dragged) => moveToolTo(dragged, tIdx + 1, (x) => x.categoryId === selectedCatId && x.subgroup.ja === groupKey))}
-                              className={`p-2.5 rounded-xl bg-white border border-stone-200 flex items-center justify-between gap-2 shadow-2xs${dropRing(`gtool:${groupKey}`, t.id)}`}
+                              {...dropProps(scope, u.key, (dragged) => moveRibbonItemTo(groupKey, dragged, tIdx + 1))}
+                              className={`p-2.5 rounded-xl bg-white border border-stone-200 flex items-center justify-between gap-2 shadow-2xs${dropRing(scope, u.key)}`}
                             >
                               <div className="flex items-center gap-2.5 min-w-0">
                                 <div className="w-7 h-7 rounded-lg bg-stone-100 text-stone-700 flex items-center justify-center shrink-0 border border-stone-200">
-                                  <CadIcon type={t.iconType} customIconUrl={t.customIconUrl} size={16} />
+                                  <CadIcon
+                                    type={u.isDropdown ? (t.dropdownGroupIconType || t.iconType) : t.iconType}
+                                    customIconUrl={u.isDropdown ? (t.dropdownGroupCustomIconUrl || t.customIconUrl) : t.customIconUrl}
+                                    size={16}
+                                  />
                                 </div>
                                 <div className="truncate">
                                   <div className="font-bold text-stone-900 truncate text-xs">
-                                    {lang === 'ja' ? t.name.ja : (t.name.en || t.name.ja)}
+                                    {u.isDropdown
+                                      ? (lang === 'ja' ? t.dropdownGroupName?.ja : (t.dropdownGroupName?.en || t.dropdownGroupName?.ja)) || t.name.ja
+                                      : lang === 'ja' ? t.name.ja : (t.name.en || t.name.ja)}
                                   </div>
-                                  {t.dropdownGroup && (
-                                    <span className="text-[9px] px-1 py-0.2 rounded bg-sky-100 text-sky-800 font-semibold">
-                                      {lang === 'ja' ? 'ドロップダウン所属' : 'In Dropdown'}
-                                    </span>
+                                  {u.isDropdown && (
+                                    <button type="button" onClick={() => setActiveTab('ribbon_dropdowns')} className="text-[10px] text-sky-700 underline">
+                                      {lang === 'ja' ? `ドロップダウン・${u.tools.length}ツール（中身を管理 →）` : `Dropdown · ${u.tools.length} tools (manage →)`}
+                                    </button>
                                   )}
                                 </div>
                               </div>
 
                               {renderOrderButtons(
-                                () => moveToolBy(t.id, -1, (x) => x.categoryId === selectedCatId && x.subgroup.ja === groupKey),
-                                () => moveToolBy(t.id, 1, (x) => x.categoryId === selectedCatId && x.subgroup.ja === groupKey),
+                                () => moveRibbonItemBy(groupKey, u.key, -1),
+                                () => moveRibbonItemBy(groupKey, u.key, 1),
                                 tIdx > 0,
-                                tIdx < gTools.length - 1,
-                                {
-                                  pos: tIdx + 1, total: gTools.length, scope: `gtool:${groupKey}`, id: t.id,
-                                  onMoveTo: (n) => moveToolTo(t.id, n, (x) => x.categoryId === selectedCatId && x.subgroup.ja === groupKey),
-                                }
+                                tIdx < gUnits.length - 1,
+                                { pos: tIdx + 1, total: gUnits.length, scope, id: u.key, onMoveTo: (n) => moveRibbonItemTo(groupKey, u.key, n) }
                               )}
+                              {!u.isDropdown && renderConvertButton(t)}
 
-                              {renderConvertButton(t)}
-
-                              {renderDeleteButton(t)}
+                              {!u.isDropdown && renderDeleteButton(t)}
 
                               {/* Move tool to another group selector */}
                               <select
@@ -1746,7 +1753,8 @@ export const AdminPanelModal: React.FC<AdminPanelModalProps> = ({
                                 ))}
                               </select>
                             </div>
-                          ))}
+                            );
+                          })}
                         </div>
                       </div>
                     );
