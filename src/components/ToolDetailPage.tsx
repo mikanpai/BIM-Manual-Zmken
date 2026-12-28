@@ -11,6 +11,8 @@ import {
 import { PreviewBoxEditorModal } from './PreviewBoxEditorModal';
 import { InlineEditableText } from './InlineEditableText';
 
+import { PublishedWorkspace } from './WorkspaceView';
+
 interface ToolDetailPageProps {
   tool: ToolItem;
   categories: CategoryInfo[];
@@ -236,6 +238,8 @@ export const ToolDetailPage: React.FC<ToolDetailPageProps> = ({
               className="text-sm text-stone-700 leading-relaxed font-normal whitespace-pre-line"
             />
           </div>
+
+          <PublishedWorkspace toolId={tool.id} lang={lang} />
 
           {/* Section 2: PREVIEW TOOL */}
           <div className="bg-white rounded-2xl border border-stone-200 p-6 shadow-xs space-y-4">
