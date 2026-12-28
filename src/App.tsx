@@ -346,7 +346,7 @@ export default function App() {
   const backPage = tools.find((t) => t.id === pageOf(categories.find((c) => c.id === linkOwner?.categoryId)));
   const backLabel = backPage
     ? (lang === 'ja' ? `「${backPage.name.ja}」に戻る` : `Back to ${backPage.name.en}`)
-    : (lang === 'ja' ? 'メインナビゲーションに戻る' : 'Back to Main Navigation');
+    : (lang === 'ja' ? 'メインナビに戻る' : 'Back to Main Nav');
 
   const goToTab = (id: string) => {
     setActiveRibbonCategory(id);
@@ -639,6 +639,7 @@ export default function App() {
           }
         }}
         onNavigateHome={handleBackToList}
+        back={pageTool && !hiddenOwner ? { label: backLabel, onClick: () => goToTab(pageTool.categoryId) } : undefined}
         isPaletteVisible={isRibbonPaletteVisible}
         lang={lang}
       />
@@ -669,9 +670,11 @@ export default function App() {
       <main className="flex-1 pb-16">
         {linkOwner && (
           <div className="max-w-[1560px] mx-auto px-4 sm:px-6 pt-4 flex flex-wrap items-center gap-3 text-sm">
+            {hiddenOwner && (
             <button type="button" onClick={() => goToTab(linkOwner.categoryId)} className="px-4 py-2 rounded-lg bg-stone-900 text-white font-bold hover:bg-orange-600">
               ← {backLabel}
             </button>
+            )}
             <span className="font-bold text-stone-900">{linkOwner.name[lang]}</span>
             <button type="button" onClick={() => editWithPin(linkOwner)} className="px-3 py-1.5 rounded-lg border border-orange-300 bg-orange-50 text-orange-700 font-semibold">
               {lang === 'ja' ? 'このボタンを編集' : 'Edit this button'}

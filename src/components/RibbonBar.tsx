@@ -16,6 +16,7 @@ import {
   X,
   Check,
   Home,
+  ArrowLeft,
   Layers,
 } from 'lucide-react';
 
@@ -30,6 +31,7 @@ interface RibbonBarProps {
   onAddSubOption?: (tool: ToolItem) => void;
   onSaveTools?: (updatedTools: ToolItem[]) => void;
   onNavigateHome: () => void;
+  back?: { label: string; onClick: () => void }; // set on a tool's own page; replaces Home
   isPaletteVisible?: boolean;
   activeToolId?: string | null; // tool whose page is currently open
   activeSubOptionId?: string | null; // sub-option whose page is currently open
@@ -46,6 +48,7 @@ export const RibbonBar: React.FC<RibbonBarProps> = ({
   onAddNewTool,
   onAddSubOption,
   onNavigateHome,
+  back,
   isPaletteVisible = true,
   activeToolId = null,
   activeSubOptionId = null,
@@ -261,6 +264,16 @@ export const RibbonBar: React.FC<RibbonBarProps> = ({
       {/* Main ribbon tabs */}
       <div className="flex items-center justify-between px-3 md:px-6 pt-1.5 border-b border-stone-200/80 bg-stone-50/90 overflow-x-auto scrollbar-none">
         <div className="flex items-center gap-1 min-w-max">
+          {back ? (
+            <button
+              type="button"
+              onClick={back.onClick}
+              className="flex items-center gap-1.5 px-3 py-1.5 mr-2 rounded-lg bg-stone-900 hover:bg-stone-700 active:scale-95 text-white font-bold text-xs shadow-sm transition-all"
+            >
+              <ArrowLeft className="w-3.5 h-3.5" />
+              <span>{back.label}</span>
+            </button>
+          ) : (
           <button
             type="button"
             onClick={onNavigateHome}
@@ -274,6 +287,7 @@ export const RibbonBar: React.FC<RibbonBarProps> = ({
             <Home className="w-3.5 h-3.5" />
             <span>GLOOBE BIM</span>
           </button>
+          )}
 
           {categories.map((category) => {
             const isActive = currentCategory === category.id;
